@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.9.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -42,6 +42,8 @@ const ICONS = {
   camera: '<path d="M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><circle cx="12" cy="13" r="3.5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  chevron: '<path d="M7 10l5 5 5-5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
   phone: '<path d="M5 4h3.5l1.5 4-2 1.5a10 10 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.5 1.5C10.5 20.5 3.5 13.5 3.5 5.5A1.5 1.5 0 0 1 5 4z"/>',
@@ -62,25 +64,40 @@ const ICONS = {
 const icon = (name, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.doc}</svg>`;
 
-// Logo de DocCTRL: anillo fino, anillo discontinuo, arco y tarjeta de identidad de líneas finas
+// Logo de DocCTRL (by OmT Finance), como UnderCTRL 2.0: tarjeta de identidad blanca sobre un cuadrado
+// redondeado con degradado naranja y ámbar. En la entrada el cuadrado aparece, la tarjeta se dibuja, salen
+// la persona y las líneas, y un brillo lo recorre (clases lg-*, animadas solo dentro de .splash).
+// Cada logo lleva sus propios id.
 let logoCount = 0;
 function logoSVG(size) {
-  const id = `dc-g${logoCount++}`;
+  const n = logoCount++;
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
-        <linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stop-color="#f97316"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#fde68a"/>
+        <linearGradient id="dc-bg${n}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c2410c"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#fbbf24"/>
         </linearGradient>
+        <linearGradient id="dc-gl${n}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="dc-sh${n}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="dc-cl${n}"><rect width="120" height="120" rx="26.9"/></clipPath>
       </defs>
-      <circle cx="60" cy="60" r="52" stroke="url(#${id})" stroke-width="1.2" opacity=".55"/>
-      <circle cx="60" cy="60" r="42" stroke="url(#${id})" stroke-width=".8" stroke-dasharray="2 5" opacity=".6"/>
-      <path class="logo-arc" pathLength="1" d="M60 8 A52 52 0 1 1 14.97 86" stroke="url(#${id})" stroke-width="3"/>
-      <circle class="logo-dot" cx="14.97" cy="86" r="3" fill="#fbbf24" stroke="none"/>
-      <rect x="33" y="43" width="54" height="36" rx="5" stroke="url(#${id})" stroke-width="1.8"/>
-      <circle cx="47" cy="57" r="5" stroke="url(#${id})" stroke-width="1.6"/>
-      <path d="M39 71c1.5-4 4.5-6 8-6s6.5 2 8 6" stroke="url(#${id})" stroke-width="1.6"/>
-      <path d="M61 54h18M61 61h18M61 68h11" stroke="url(#${id})" stroke-width="1.6"/>
+      <g class="lg-tile">
+        <rect width="120" height="120" rx="26.9" fill="url(#dc-bg${n})"/>
+        <rect width="120" height="120" rx="26.9" fill="url(#dc-gl${n})"/>
+      </g>
+      <g clip-path="url(#dc-cl${n})"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#dc-sh${n})"/></g>
+      <path class="lg-doc" pathLength="1" d="M32 32h56a10 10 0 0 1 10 10v36a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10V42a10 10 0 0 1 10-10z" stroke="#fff" stroke-width="6"/>
+      <g class="lg-person" stroke="#fff" stroke-width="5">
+        <circle cx="44" cy="54" r="7"/>
+        <path d="M32 77c2-6 6.5-9 12-9s10 3 12 9"/>
+      </g>
+      <path class="lg-line lg-line1" d="M65 52h21" stroke="#fff" stroke-width="5"/>
+      <path class="lg-line lg-line2" d="M65 62h21" stroke="#fff" stroke-width="5"/>
+      <path class="lg-line lg-line3" d="M65 72h13" stroke="#fff" stroke-width="5"/>
     </svg>`;
 }
 document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
@@ -1611,6 +1628,7 @@ const MENU = [
   { label: 'Exportar copia', icon: 'download', run: () => exportBackup() },
   { label: 'Importar copia', icon: 'upload', run: () => $('import-input').click() },
   { label: 'Bloquear', icon: 'lock', run: () => lockApp(), show: () => securityLevel() !== 'none' },
+  { label: 'Instrucciones de uso', icon: 'help', run: () => openHelpSheet() },
   { label: 'Información', icon: 'info', run: () => openInfoSheet() },
 ];
 
@@ -1643,6 +1661,64 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('resize', closeMenu);
 
+// ---------- Instrucciones de uso (menú ⋯) ----------
+// Textos fijos. Cada apartado se abre y se cierra tocándolo; los abiertos se recuerdan mientras la app esté abierta.
+const HELP = [
+  { icon: 'id', title: 'Primeros pasos', items: [
+    '<b>Instálala en el móvil</b> para abrirla como una app más: en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú de los tres puntos › <b>Instalar aplicación</b>. En el ordenador funciona en el navegador.',
+    'Pulsa <b>Añadir</b> y elige qué guardar: identidad (DNI, pasaporte, carnet…), vehículos, hogar, salud y seguros, finanzas u otros (garantías, suscripciones, mascotas…).',
+    'Arriba, el <b>resumen de vencimientos</b> cuenta lo vencido y lo que vence pronto, con la lista de lo más urgente. Abajo, todo agrupado por categorías; el buscador encuentra nombres, números, compañías y notas.',
+    'Los datos se guardan <b>en el dispositivo</b>. Para tenerlos en varios o compartirlos con la familia, activa la sincronización en la nube (más abajo).',
+  ] },
+  { icon: 'people', title: 'Personas', items: [
+    'En <b>⋯ › Personas</b> añades a cada miembro de la familia. Cada partida es de una persona o <b>Común</b> (el seguro de hogar, el coche familiar…).',
+    'Los botones de arriba filtran la lista y el resumen por persona.',
+    'Si usas <b>TripCTRL</b>, pon a cada persona el mismo nombre allí: así comprueba que sus documentos estén en vigor para cada viaje.',
+  ] },
+  { icon: 'doc', title: 'Partidas, fotos y archivos', items: [
+    'Cada partida tiene sus campos (número, compañía, teléfono, importe…), un nombre opcional y notas. La fecha marcada con la <b>campana</b> es la que vence y genera los avisos.',
+    'Añade <b>fotos y archivos</b> (PDF y otros): se ven en miniatura, se abren a pantalla completa y se pueden <b>compartir o descargar</b>.',
+    'En la ficha, <b>toca un dato para copiarlo</b>; los teléfonos tienen botón para llamar.',
+    'Los recibos, seguros, suscripciones y vacunas pueden <b>repetirse</b> (cada mes, trimestre, año…): al pasar la fecha saltan solos a la siguiente. De la tarjeta bancaria guarda solo los <b>últimos 4 dígitos</b>.',
+  ] },
+  { icon: 'bell', title: 'Avisos', items: [
+    'En <b>⋯ › Avisos</b> activas las notificaciones en cada dispositivo. Llegan por la mañana aunque la app esté cerrada (en el iPhone, con la app añadida a la pantalla de inicio).',
+    'Cada partida avisa con su antelación, una semana antes y el mismo día. Por defecto, el DNI, pasaporte y carnet avisan 90 días antes (para pedir cita); los seguros, ITV y garantías, 30; las suscripciones, 7, y los recibos, 3. Se cambia al editar la partida.',
+    '<b>Recordatorio</b> (en la ficha) o <b>Añadir todo al calendario</b> (en Avisos) crean eventos con alarma para el calendario del móvil.',
+  ] },
+  { icon: 'shield', title: 'Seguridad, nube y copias', items: [
+    '<b>⋯ › Nivel de seguridad</b>: pide Face ID, huella o un código para abrir la app. <b>⋯ › Bloquear</b> la cierra al momento.',
+    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, los documentos y sus fotos están en todos tus dispositivos y en los de tu familia. Se <b>cifran en tu dispositivo</b> antes de subirse; si olvidas la contraseña no se pueden recuperar. Para crear la cuenta hace falta la clave de registro.',
+    '<b>⋯ › Exportar copia</b> guarda un archivo con todo, fotos incluidas, <b>cifrado con la contraseña</b> que elijas; <b>Importar copia</b> lo carga en otro dispositivo (sustituye lo que haya).',
+    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
+  ] },
+];
+const helpOpen = new Set();
+function openHelpSheet() {
+  closeSheet();
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop';
+  back.innerHTML = `
+    <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-label="Instrucciones de uso">
+      <h2 class="sheet-title">Instrucciones de uso</h2>
+      <p class="muted small">Toca cada apartado para ver cómo funciona.</p>
+      <div class="help-list">${HELP.map((h, i) => `
+        <details class="help-sec" data-h="${i}" ${helpOpen.has(i) ? 'open' : ''}>
+          <summary><span class="help-icon">${icon(h.icon, 20)}</span><b>${h.title}</b><span class="help-chev">${icon('chevron', 18)}</span></summary>
+          <ul>${h.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+        </details>`).join('')}
+      </div>
+      <div class="body-actions"><button class="done-btn" type="button">Listo</button></div>
+    </div>`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back) closeSheet(); });
+  back.querySelector('.done-btn').addEventListener('click', closeSheet);
+  back.querySelectorAll('.help-sec').forEach((d) => d.addEventListener('toggle', () => {
+    const i = Number(d.dataset.h);
+    if (d.open) helpOpen.add(i); else helpOpen.delete(i);
+  }));
+}
+
 function openInfoSheet() {
   closeSheet();
   const back = document.createElement('div');
@@ -1664,20 +1740,22 @@ function openInfoSheet() {
 // ---------- Opciones de visualización (modo y fondo) ----------
 
 const WALLS = {
-  ambar: { name: 'Ámbar', c: ['251 191 36', '253 224 71', '251 146 60', '217 119 6'] },
-  coral: { name: 'Coral', c: ['248 113 113', '253 164 175', '251 146 60', '244 63 94'] },
-  menta: { name: 'Menta', c: ['52 211 153', '134 239 172', '45 212 191', '22 163 74'] },
-  glaciar: { name: 'Glaciar', c: ['96 165 250', '186 230 253', '56 189 248', '37 99 235'] },
+  ambar: { name: 'Ámbar', c: ['245 158 11', '249 115 22', '234 179 8', '239 68 68'] },
+  coral: { name: 'Coral', c: ['244 63 94', '249 115 22', '236 72 153', '245 158 11'] },
+  menta: { name: 'Menta', c: ['16 185 129', '20 184 166', '132 204 22', '6 182 212'] },
+  glaciar: { name: 'Glaciar', c: ['14 165 233', '6 182 212', '37 99 235', '20 184 166'] },
 };
 const lightQuery = matchMedia('(prefers-color-scheme: light)');
-let display = { theme: 'auto', wall: 'ambar', ...load(DISPLAY_KEY, {}) };
+let display = { theme: 'auto', wall: 'ambar', ui: 'apple', ...load(DISPLAY_KEY, {}) };
 if (!WALLS[display.wall]) display.wall = 'ambar';
 
 function applyDisplay() {
   const light = display.theme === 'light' || (display.theme === 'auto' && lightQuery.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = display.wall;
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#fcf6ee' : '#100c08');
+  const apple = display.ui !== 'omt'; // estilo Apple por defecto, como UnderCTRL 2.0; OmT es el de siempre
+  document.documentElement.dataset.ui = apple ? 'apple' : 'omt';
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', apple ? (light ? '#f2f2f7' : '#000000') : light ? '#fcf6ee' : '#100c08');
 }
 lightQuery.addEventListener('change', () => { if (display.theme === 'auto') applyDisplay(); });
 
@@ -1701,14 +1779,26 @@ function openDisplaySheet() {
           `<button type="button" data-theme-opt="${v}" class="${display.theme === v ? 'on' : ''}" aria-pressed="${display.theme === v}">${l}</button>`).join('')}
       </div>
       <p class="muted small">${display.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
-      <p class="opt-label">Fondo</p>
+      <p class="opt-label">Estilo</p>
+      <div class="seg" role="group" aria-label="Estilo">
+        ${[['apple', 'Apple'], ['omt', 'OmT']].map(([v, l]) =>
+          `<button type="button" data-ui-opt="${v}" class="${(display.ui === 'omt' ? 'omt' : 'apple') === v ? 'on' : ''}" aria-pressed="${(display.ui === 'omt' ? 'omt' : 'apple') === v}">${l}</button>`).join('')}
+      </div>
+      <p class="muted small">${display.ui === 'omt' ? 'El estilo de siempre, con fondos de color.' : 'Como las apps de Apple: fondo liso, listas agrupadas y colores del sistema.'}</p>
+      ${display.ui === 'omt' ? `<p class="opt-label">Fondo</p>
       <div class="walls">
         ${Object.entries(WALLS).map(([k, w]) =>
           `<button type="button" class="wall ${display.wall === k ? 'on' : ''}" data-wall-opt="${k}" style="background:${wallPreview(k)}" aria-pressed="${display.wall === k}">${w.name}</button>`).join('')}
-      </div>
+      </div>` : ''}
       <div class="body-actions"><button class="done-btn" type="button" data-done>Listo</button></div>`;
     sheet.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
       display.theme = b.dataset.themeOpt;
+      save(DISPLAY_KEY, display);
+      applyDisplay();
+      draw();
+    }));
+    sheet.querySelectorAll('[data-ui-opt]').forEach((b) => b.addEventListener('click', () => {
+      display.ui = b.dataset.uiOpt;
       save(DISPLAY_KEY, display);
       applyDisplay();
       draw();
@@ -1894,10 +1984,13 @@ const ENTER_GLYPH = '<path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M14 
 const glyphSVG = (g, size, sw) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`;
 
 // ---------- Pantalla de inicio ----------
-// Sin nivel de seguridad: el logo aparece (el arco se dibuja), se ve un instante y se pasa sola a la
-// app con la transición de cristal, como en ChatCTRL. Con seguridad: se entra con su botón.
-const SPLASH_HOLD_MS = 1700;
-const SPLASH_OUT_MS = 1200;
+// Sin nivel de seguridad: el icono aparece, se dibuja la tarjeta, lo recorre un brillo y se pasa sola
+// a la app con la transición de cristal, como en UnderCTRL 2.0. Con seguridad: se entra con su botón.
+// La espera acaba cuando el brillo lo ha recorrido una vez: si se cambian los tiempos de .lg-shine en
+// styles.css, hay que cambiarlos aquí también.
+const SHINE_DELAY_MS = 600, SHINE_CYCLE_MS = 2400;
+const SPLASH_HOLD_MS = SHINE_DELAY_MS + SHINE_CYCLE_MS * 0.41 + 100;
+const SPLASH_OUT_MS = 700;
 const splashTemplate = $('splash').cloneNode(true); // para volver a bloquear
 function enterApp() {
   const body = document.body;

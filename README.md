@@ -2,9 +2,17 @@
 
 *by OmT Finance*
 
-Versión **0.8.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.9.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para tener a mano los documentos y datos del día a día de una persona, una pareja o una familia (DNI, carnet de conducir, seguros, ITV, garantías…), con sus fotos y avisos de vencimiento.
+
+## Estilo (desde la 0.9.0, como UnderCTRL 2.0, PayCTRL 2.0 y el resto de apps)
+
+- **Estilo Apple por defecto**: fondo liso negro o gris claro, partidas agrupadas por categoría en tarjetas con separadores, iconos en cuadrados con los colores del sistema, cifras en SF Pro Rounded, barras de material translúcido (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ → Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
+- **Icono nuevo**: tarjeta de identidad blanca sobre un cuadrado con degradado naranja y ámbar (`logoSVG`, `icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
+- **Entrada el doble de rápida**: el icono aparece, se dibuja la tarjeta, salen la persona y las líneas, y lo recorre un brillo (`.lg-*` en `.splash`); el cristal dura 0,7 s. `SHINE_DELAY_MS`/`SHINE_CYCLE_MS` en `app.js` deben coincidir con `.lg-shine`. Con nivel de seguridad, el botón de Face ID, huella o código sigue igual.
+- Fondos OmT con colores más vivos y distintos entre sí.
+- **Instrucciones de uso** en el menú ⋯ (apartados plegables).
 
 ## Funcionamiento
 

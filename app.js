@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -452,67 +452,190 @@ function render() {
   renderList();
 }
 
-// Resumen: tarjeta de color con la partida que vence antes, como el próximo plan de BingAPP y el
-// resumen de TaskCTRL. Rojo si ya ha vencido, naranja si vence dentro del aviso, verde si todo está
-// en regla y ámbar si aún no hay fechas. Debajo, tres cifras y el resto de lo que requiere atención.
+// Resumen: tarjetas de color que se deslizan a los lados (y solas cada pocos segundos), como en TaskCTRL.
+// Primero un aviso por cada partida vencida o que vence dentro de su aviso (roja o naranja, como el
+// próximo plan de BingAPP; al tocarla se abre su ficha) y luego una tarjeta por persona y otra para
+// «Común» con el resumen de sus documentos (al tocarla, resumen emergente con todos ellos).
 const HERO = {
   expired: { label: 'Ya ha vencido', grad: 'linear-gradient(135deg, #ff7a6b, #ff2d55 55%, #c2185b)', glow: 'rgba(255, 45, 85, .32)' },
-  soon: { label: 'Lo próximo que vence', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
-  ok: { label: 'Todo en regla', grad: 'linear-gradient(135deg, #6ee7a0, #22c55e 55%, #0f8a4f)', glow: 'rgba(34, 197, 94, .30)' },
+  soon: { label: 'Próximo a vencer', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
   empty: { grad: 'linear-gradient(135deg, #fde68a, #fbbf24 50%, #f97316)', glow: 'rgba(249, 115, 22, .30)' },
 };
+// Colores de las tarjetas de las personas (por orden) y de «Común»
+const PERSON_HERO = [
+  { grad: 'linear-gradient(135deg, #7cc4ff, #3b82f6 55%, #1d4ed8)', glow: 'rgba(59, 130, 246, .30)', ink: '#1d4ed8' },
+  { grad: 'linear-gradient(135deg, #c4b5fd, #8b5cf6 55%, #6d28d9)', glow: 'rgba(139, 92, 246, .30)', ink: '#6d28d9' },
+  { grad: 'linear-gradient(135deg, #5eead4, #14b8a6 55%, #0f766e)', glow: 'rgba(20, 184, 166, .30)', ink: '#0f766e' },
+  { grad: 'linear-gradient(135deg, #f9a8d4, #ec4899 55%, #be185d)', glow: 'rgba(236, 72, 153, .30)', ink: '#be185d' },
+  { grad: 'linear-gradient(135deg, #a5b4fc, #6366f1 55%, #4338ca)', glow: 'rgba(99, 102, 241, .30)', ink: '#4338ca' },
+];
+const COMMON_HERO = { grad: 'linear-gradient(135deg, #cbd5e1, #64748b 55%, #334155)', glow: 'rgba(71, 85, 105, .30)', ink: '#334155' };
+const personHero = (pid) => (pid ? PERSON_HERO[Math.max(0, data.people.findIndex((p) => p.id === pid)) % PERSON_HERO.length] : COMMON_HERO);
 const CAT_EMOJI = { id: '🪪', car: '🚗', home: '🏠', health: '🩺', money: '💳', other: '📦' };
 const TYPE_EMOJI = { passport: '🛂', license: '🚘', receipt: '🧾', subscription: '🔁', pet: '🐾', warranty: '🏷️', boiler: '🔥', utility: '💡', lifeins: '🛡️', medfile: '❤️' };
 const itemEmoji = (it) => TYPE_EMOJI[it.type] || CAT_EMOJI[TYPES[it.type].cat] || '📄';
+const initial = (name) => (name.trim()[0] || '?').toUpperCase();
+
+// Resumen de los documentos de una persona ('' = Común)
+function personStats(pid) {
+  const items = data.items.filter((it) => it.person === pid);
+  const exps = items.map((it) => ({ it, e: expiry(it) })).filter((x) => x.e).sort((a, b) => a.e.days - b.e.days);
+  const n = (cls) => exps.filter((x) => x.e.cls === cls).length;
+  const cats = Object.keys(CATS).map((c) => [c, items.filter((it) => TYPES[it.type].cat === c).length]).filter(([, k]) => k);
+  return { items, exps, expired: n('expired'), soon: n('soon'), ok: n('ok'), cats, files: items.reduce((k, it) => k + it.photos.length, 0) };
+}
+const statusText = (st) => (st.expired || st.soon
+  ? [st.expired && plural(st.expired, 'vencido', 'vencidos'), st.soon && `${st.soon} por vencer`].filter(Boolean).join(' · ')
+  : st.exps.length ? 'Todo en regla' : 'Sin fechas de caducidad');
 
 function renderSummary() {
   const el = $('summary');
-  el.className = 'summary'; // sin el aspecto de tarjeta: la tarjeta es la de color
+  el.className = 'summary'; // sin el aspecto de tarjeta: las tarjetas son las de color
   const items = filter === 'all' ? data.items : data.items.filter((it) => it.person === filter);
-  const withExp = items.map((it) => ({ it, e: expiry(it) })).filter((x) => x.e).sort((a, b) => a.e.days - b.e.days);
-  const count = (cls) => withExp.filter((x) => x.e.cls === cls).length;
-  const [expired, soon, ok] = [count('expired'), count('soon'), count('ok')];
-  const attention = expired + soon;
-  const stats = `
-    <div class="hero-stats">
-      <div class="hs${expired ? ' late' : ''}"><span>Vencidos</span><b>${expired}</b></div>
-      <div class="hs${soon ? ' soon' : ''}"><span>Por vencer</span><b>${soon}</b></div>
-      <div class="hs${ok ? ' fine' : ''}"><span>Al día</span><b>${ok}</b></div>
-    </div>`;
-  if (!withExp.length) {
+  if (!items.length) {
     const h = HERO.empty;
+    clearInterval(heroTimer);
     el.innerHTML = `
       <div class="hero-card is-done" style="--hero:${h.grad};--hero-glow:${h.glow}">
         <span class="hc-shine"></span>
-        <span class="hc-body"><span class="hc-emoji">${items.length ? '🗂️' : '📂'}</span>
-          <span class="hc-text"><span class="hc-title">${items.length ? 'Ninguna partida tiene fecha de caducidad' : 'Aún no hay nada guardado'}</span>
-            <span class="hc-when">${items.length ? 'Añade la caducidad, la ITV o el próximo cargo y te avisaré.' : 'Pulsa Añadir para guardar tu DNI, seguros, recibos…'}</span></span></span>
+        <span class="hc-body"><span class="hc-emoji">📂</span>
+          <span class="hc-text"><span class="hc-title">${data.items.length ? 'No hay documentos de esta persona' : 'Aún no hay nada guardado'}</span>
+            <span class="hc-when">Pulsa Añadir para guardar el DNI, seguros, recibos…</span></span></span>
       </div>`;
     return;
   }
-  const { it: top, e } = withExp[0];
-  const h = HERO[e.cls];
-  const who = data.people.length > 1 || top.person === '' ? personName(top.person) : '';
-  const dots = [['🔴', expired], ['🟠', soon], ['🟢', ok]].filter(([, n]) => n).map(([d, n]) => `<span class="hc-dot">${d} ${n}</span>`).join('');
-  const rest = withExp.slice(1).filter((x) => x.e.cls !== 'ok').slice(0, 4);
+  // Avisos: vencidas y dentro de su aviso, la más urgente antes
+  const alerts = items.map((it) => ({ it, e: expiry(it) })).filter((x) => x.e && x.e.cls !== 'ok').sort((a, b) => a.e.days - b.e.days).slice(0, HERO_MAX);
+  const alertCard = ({ it, e }) => {
+    const h = HERO[e.cls];
+    const who = data.people.length > 1 || it.person === '' ? personName(it.person) : '';
+    return `
+      <button type="button" class="hero-card ${e.cls}" data-open="${it.id}" data-hero="a:${it.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir ${esc(itemTitle(it))}">
+        <span class="hc-shine"></span>
+        <span class="hc-top"><span class="hc-pill">${icon('bell', 13)} ${esc(h.label)}</span>
+          <span class="hc-count"><b>${alerts.length}</b><small>${alerts.length === 1 ? 'aviso' : 'avisos'}</small></span></span>
+        <span class="hc-body"><span class="hc-emoji">${itemEmoji(it)}</span>
+          <span class="hc-text"><span class="hc-title">${esc(itemTitle(it))}</span>
+            <span class="hc-when${e.cls === 'expired' ? ' late' : ''}">${esc(expiryText(e))}</span>
+            <span class="hc-where">${esc([`${e.label}: ${fmtDate(e.date)}`, who].filter(Boolean).join(' · '))}</span></span></span>
+        <span class="hc-foot"><span>${esc(TYPES[it.type].label)}</span><span class="hc-tap">Ver ficha ${icon('next', 14)}</span></span>
+      </button>`;
+  };
+  // Personas (con documentos) y Común, según el filtro
+  const pids = (filter === 'all' ? [...data.people.map((p) => p.id), ''] : [filter]).filter((pid) => data.items.some((it) => it.person === pid));
+  const personCard = (pid) => {
+    const st = personStats(pid);
+    const h = personHero(pid);
+    const name = personName(pid);
+    const dots = [['🔴', st.expired], ['🟠', st.soon], ['🟢', st.ok]].filter(([, k]) => k).map(([d, k]) => `<span class="hc-dot">${d} ${k}</span>`).join('');
+    return `
+      <button type="button" class="hero-card person" data-person-sum="${esc(pid)}" data-hero="p:${esc(pid)}" style="--hero:${h.grad};--hero-glow:${h.glow};--hero-ink:${h.ink}" aria-label="Resumen de los documentos de ${esc(name)}">
+        <span class="hc-shine"></span>
+        <span class="hc-top"><span class="hc-pill">${icon(pid ? 'people' : 'home', 13)} ${pid ? 'Documentos' : 'De todos'}</span>
+          <span class="hc-count"><b>${st.items.length}</b><small>${st.items.length === 1 ? 'documento' : 'documentos'}</small></span></span>
+        <span class="hc-body"><span class="hc-emoji hc-initial">${pid ? esc(initial(name)) : '👪'}</span>
+          <span class="hc-text"><span class="hc-title">${esc(name)}</span>
+            <span class="hc-when${st.expired ? ' late' : ''}">${esc(statusText(st))}</span>
+            <span class="hc-where">${st.cats.map(([c, k]) => `${CAT_EMOJI[c]} ${k}`).join(' · ')}</span></span></span>
+        <span class="hc-foot">${dots}${st.files ? `<span class="hc-dot">📎 ${st.files}</span>` : ''}<span class="hc-tap">Ver resumen ${icon('next', 14)}</span></span>
+      </button>`;
+  };
+  const cards = [...alerts.map(alertCard), ...pids.map(personCard)];
   el.innerHTML = `
-    <button type="button" class="hero-card ${e.cls}" data-open="${top.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la partida que vence antes">
-      <span class="hc-shine"></span>
-      <span class="hc-top"><span class="hc-pill">${icon('bell', 13)} ${esc(h.label)}</span>
-        <span class="hc-count"><b>${attention || withExp.length}</b><small>${attention ? (attention === 1 ? 'requiere atención' : 'requieren atención') : (withExp.length === 1 ? 'con fecha' : 'con fecha, al día')}</small></span></span>
-      <span class="hc-body"><span class="hc-emoji">${itemEmoji(top)}</span>
-        <span class="hc-text"><span class="hc-title">${esc(itemTitle(top))}</span>
-          <span class="hc-when${e.cls === 'expired' ? ' late' : ''}">${esc(expiryText(e))}</span>
-          <span class="hc-where">${esc([`${e.label}: ${fmtDate(e.date)}`, who].filter(Boolean).join(' · '))}</span></span></span>
-      <span class="hc-foot">${dots}<span class="hc-tap">Ver ficha ${icon('next', 14)}</span></span>
-    </button>
-    ${stats}
-    ${rest.length ? `<ul class="upcoming card">${rest.map(({ it, e: x }) => `
-      <li><button type="button" data-open="${it.id}">
-        <span class="up-dot ${x.cls}"></span>
-        <span class="up-name">${esc(itemTitle(it))}${data.people.length > 1 || it.person === '' ? ` <small>${esc(personName(it.person))}</small>` : ''}</span>
-        <span class="up-when ${x.cls}">${esc(expiryText(x))}</span>
-      </button></li>`).join('')}</ul>` : ''}`;
+    <div class="hero-wrap">
+      <div class="hero-track" id="hero-track">${cards.join('')}</div>
+      ${cards.length > 1 ? `<div class="hero-dots" role="tablist" aria-label="Tarjetas">${cards.map((_, i) => `<button type="button" data-hero-dot="${i}" aria-label="Tarjeta ${i + 1} de ${cards.length}"></button>`).join('')}</div>` : ''}
+    </div>`;
+  setupHero();
+}
+
+// Carrusel (como en TaskCTRL): cada HERO_EVERY_MS pasa a la siguiente tarjeta y vuelve a la primera al
+// final. Si lo mueves con el dedo o tocas un punto, espera HERO_PAUSE_MS. Al repintar se queda en la misma.
+const HERO_MAX = 8, HERO_EVERY_MS = 5000, HERO_PAUSE_MS = 9000;
+let heroId = null;   // tarjeta a la vista
+let heroTouched = 0; // última vez que el usuario lo movió
+let heroTimer = null;
+const heroIndex = (rail) => Math.round(rail.scrollLeft / Math.max(1, rail.clientWidth));
+function heroGo(rail, i, smooth = true) {
+  rail.scrollTo({ left: i * rail.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+}
+function heroMark(rail) {
+  const i = heroIndex(rail);
+  heroId = rail.children[i]?.dataset.hero || heroId;
+  document.querySelectorAll('[data-hero-dot]').forEach((d, k) => d.classList.toggle('on', k === i));
+}
+function setupHero() {
+  const rail = $('hero-track');
+  clearInterval(heroTimer);
+  if (!rail) return;
+  const ids = [...rail.children].map((c) => c.dataset.hero);
+  const start = Math.max(0, ids.indexOf(heroId));
+  requestAnimationFrame(() => { heroGo(rail, start, false); heroMark(rail); });
+  rail.addEventListener('scroll', () => heroMark(rail), { passive: true });
+  ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => rail.addEventListener(ev, () => { heroTouched = Date.now(); }, { passive: true }));
+  document.querySelectorAll('[data-hero-dot]').forEach((d) => d.addEventListener('click', () => {
+    heroTouched = Date.now();
+    heroGo(rail, Number(d.dataset.heroDot));
+  }));
+  if (ids.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  heroTimer = setInterval(() => {
+    const t = $('hero-track');
+    if (!t || document.hidden || document.querySelector('.sheet-backdrop, .viewer') || Date.now() - heroTouched < HERO_PAUSE_MS) return;
+    heroGo(t, (heroIndex(t) + 1) % t.children.length);
+  }, HERO_EVERY_MS);
+}
+
+// Resumen emergente de una persona o de Común (como el del próximo viaje en TripCTRL y el de las
+// tarjetas de TaskCTRL): franja de color con la inicial y cuántos documentos hay; debajo su estado,
+// lo próximo que vence y todos sus documentos por categoría, cada uno con acceso a su ficha.
+function openPersonSummary(pid) {
+  const st = personStats(pid);
+  const h = personHero(pid);
+  const name = personName(pid);
+  trackLabel('resumen-persona');
+  closeSheet();
+  const next = st.exps.find((x) => x.e.days >= 0) || st.exps[0];
+  const row = (it) => {
+    const e = expiry(it);
+    const sub = e ? expiryText(e) : itemKeyValue(it) || TYPES[it.type].label;
+    return `<li><button type="button" data-pop-open="${it.id}">
+      <span class="dp-emoji">${itemEmoji(it)}</span>
+      <span class="dp-text"><b>${esc(itemTitle(it))}</b><small class="${e ? e.cls : ''}">${esc(sub)}</small></span>
+      ${it.photos.length ? `<span class="dp-files">📎 ${it.photos.length}</span>` : ''}
+      ${icon('next', 16)}</button></li>`;
+  };
+  const groups = Object.entries(CATS).map(([cat, c]) => {
+    const list = st.items.filter((it) => TYPES[it.type].cat === cat)
+      .sort((a, b) => Object.keys(TYPES).indexOf(a.type) - Object.keys(TYPES).indexOf(b.type) || itemTitle(a).localeCompare(itemTitle(b), 'es'));
+    return list.length ? `<p class="dp-cat">${CAT_EMOJI[cat]} ${esc(c.label)} <small>${list.length}</small></p><ul class="dp-list">${list.map(row).join('')}</ul>` : '';
+  }).join('');
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop center';
+  back.innerHTML = `
+    <section class="sheet doc-pop" role="dialog" aria-modal="true" aria-label="Documentos de ${esc(name)}" style="--grad-card:${h.grad};--hero-ink:${h.ink}">
+      <div class="tp-hero"><span class="hc-shine"></span><span class="tp-emoji${pid ? ' tp-initial' : ''}">${pid ? esc(initial(name)) : '👪'}</span>
+        <span class="tp-count">${st.items.length} <small>${st.items.length === 1 ? 'documento' : 'documentos'}</small></span></div>
+      <h2>${esc(name)}</h2>
+      <div class="tp-facts">
+        <p class="${st.expired ? 'warn' : ''}">${icon('bell', 18)}<span>${esc(statusText(st))}</span></p>
+        ${next ? `<p>${icon('next', 18)}<span>Lo próximo: <b>${esc(itemTitle(next.it))}</b> · ${esc(expiryText(next.e).toLowerCase())}</span></p>` : ''}
+        ${st.files ? `<p>${icon('camera', 18)}<span>${plural(st.files, 'foto o archivo', 'fotos y archivos')}</span></p>` : ''}
+      </div>
+      <div class="dp-groups">${groups}</div>
+      <div class="tp-actions"><button class="ghost-btn" type="button" data-x>Cerrar</button><button class="done-btn" type="button" data-filter>Ver en la lista</button></div>
+    </section>`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => {
+    if (e.target === back || e.target.closest('[data-x]')) return closeSheet();
+    const o = e.target.closest('[data-pop-open]');
+    if (o) { closeSheet(); return openDetail(o.dataset.popOpen); }
+    if (e.target.closest('[data-filter]')) {
+      closeSheet();
+      filter = pid;
+      render();
+      document.querySelector('.search-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
 }
 
 function renderPeople() {
@@ -1863,6 +1986,8 @@ $('people-row').addEventListener('click', (e) => {
 document.querySelector('main').addEventListener('click', (e) => {
   const open = e.target.closest('[data-open]');
   if (open) return openDetail(open.dataset.open);
+  const person = e.target.closest('[data-person-sum]');
+  if (person) return openPersonSummary(person.dataset.personSum);
   if (e.target.closest('[data-add]')) openTypePicker();
 });
 

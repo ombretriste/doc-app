@@ -994,14 +994,64 @@ button.hero-card:active { transform: scale(.985); }
 @keyframes hc-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes hc-shine { 0% { transform: translateX(-100%); } 30%, 100% { transform: translateX(100%); } }
 @keyframes hc-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
-.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.hs { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.hs span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hs b { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 26px; font-weight: 700; line-height: 1; }
-.hs.late b { color: var(--danger); }
-.hs.soon b { color: var(--warn); }
-.hs.fine b { color: var(--ok); }
-:root[data-ui="apple"] .hs { border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--radius); }
-.summary .upcoming.card { margin: 0; padding: 6px; }
 @media (max-width: 380px) { .hc-title { font-size: 20px; } .hc-count b { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { .hero-card, .hc-shine, .hc-emoji { animation: none !important; } }
+
+/* Carrusel del resumen (como en TaskCTRL): avisos y personas que se deslizan a los lados */
+.hero-wrap { display: grid; gap: 8px; min-width: 0; }
+.hero-track {
+  display: flex; gap: 0; overflow-x: auto; overflow-y: visible; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+  /* hueco para la sombra de color de las tarjetas sin que el carrusel la corte */
+  margin: -6px -16px -24px; padding: 6px 16px 24px; scroll-padding: 0 16px;
+}
+.hero-track::-webkit-scrollbar { display: none; }
+.hero-track > .hero-card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.hero-track > .hero-card + .hero-card { margin-left: 32px; }
+.hero-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
+.hero-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--muted) 45%, transparent); transition: width .25s ease, background .25s ease; }
+.hero-dots button.on { width: 18px; background: var(--accent); }
+.hc-initial, .tp-initial { color: var(--hero-ink); font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-weight: 700; }
+.hc-foot > span:first-child:not(.hc-dot) { opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .hero-track { margin: -6px -12px -24px; padding: 6px 12px 24px; scroll-padding: 0 12px; } }
+
+/* Resumen emergente de una persona (como el del próximo viaje en TripCTRL y TaskCTRL) */
+.doc-pop {
+  max-width: 440px; max-height: calc(100dvh - 32px); overflow: hidden auto; gap: 10px;
+  padding: 0 0 16px !important; border-radius: 22px; border-bottom: 1px solid var(--line); animation: pop-in .22s ease;
+}
+.tp-hero { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: space-between; height: 104px; padding: 0 18px 12px; overflow: visible; color: #fff;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .22), transparent 55%), var(--grad-card); }
+.tp-emoji { position: relative; z-index: 1; display: grid; place-items: center; width: 74px; height: 74px; margin-bottom: -40px; border-radius: 22px; background: #fff; font-size: 40px; line-height: 1;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22); animation: hc-bob 3s ease-in-out infinite; }
+:root[data-theme="dark"] .tp-emoji { background: #f2f2f7; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), 0 0 0 3px rgba(255, 255, 255, .14); }
+.tp-count { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; text-align: right; }
+.tp-count small { font-size: 15px; font-weight: 600; opacity: .9; }
+.doc-pop h2 { margin: 0; padding: 34px 18px 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.tp-facts { display: grid; gap: 9px; padding: 4px 18px; }
+.tp-facts > p { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 16px; line-height: 1.35; }
+.tp-facts > p > svg { flex: none; color: var(--accent); margin-top: 1px; }
+.tp-facts > p.warn, .tp-facts > p.warn > svg { color: var(--danger); }
+.dp-groups { display: grid; gap: 6px; padding: 0 18px; }
+.dp-cat { margin: 8px 0 0 !important; font-size: 13px; font-weight: 600; color: var(--muted); }
+.dp-cat small { font-weight: 400; }
+.dp-list { list-style: none; margin: 0; padding: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); }
+:root[data-ui="apple"][data-theme="light"] .dp-list { background: #f2f2f7; }
+.dp-list li + li { border-top: .5px solid var(--line); }
+.dp-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: transparent; text-align: left; }
+.dp-list button:active { background: var(--surface-2); }
+.dp-list button > svg { flex: none; color: var(--muted); }
+.dp-emoji { flex: none; font-size: 22px; line-height: 1; }
+.dp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dp-text b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-text small { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-text small.expired { color: var(--danger); }
+.dp-text small.soon { color: var(--warn); }
+.dp-text small.ok { color: var(--ok); }
+.dp-files { flex: none; font-size: 12px; color: var(--muted); }
+.tp-actions { display: flex; justify-content: space-between; gap: 10px; margin: 6px 18px 0; }
+.tp-actions .ghost-btn { flex: 0 0 auto; padding-inline: 20px; justify-content: center; }
+.tp-actions .done-btn { flex: 1; white-space: nowrap; justify-content: center; }
+:root[data-ui="apple"] .doc-pop { border: 0; border-radius: 16px; }
+:root[data-ui="apple"][data-theme="light"] .doc-pop { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .tp-emoji { animation: none; } }

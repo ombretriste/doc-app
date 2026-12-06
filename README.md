@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.10.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.11.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para tener a mano los documentos y datos del día a día de una persona, una pareja o una familia (DNI, carnet de conducir, seguros, ITV, garantías…), con sus fotos y avisos de vencimiento.
 
@@ -18,7 +18,7 @@ App web instalable (PWA) para tener a mano los documentos y datos del día a dí
 
 - Pantalla de inicio sin botón: el logo aparece (el arco se dibuja), se ve un instante y se pasa sola a la app con una transición de cristal difuminado (≈2,9 s; más corta si se abre desde un aviso). Siempre en vertical.
 - **Nivel de seguridad** (menú ⋯, opcional y de cada dispositivo), como en UnderCTRL y PayCTRL: *Sin protección* (por defecto: se entra sola), *Face ID / huella* (passkey con WebAuthn) o *Código numérico* de 4 a 12 cifras (se guarda solo un hash PBKDF2 con sal). Con seguridad, la pantalla de inicio enseña el botón «Entrar con …»; al volver a la app pasados 2 minutos se bloquea otra vez, y el menú ⋯ añade «Bloquear». Para cambiar de nivel se pide antes el método actual. Claves `docctrl:security`, `docctrl:pin`, `docctrl:cred`, `docctrl:session`.
-- **Resumen de vencimientos** (desde la 0.10.0, como el próximo plan de BingAPP y el resumen de TaskCTRL): una tarjeta de color con la partida que vence antes (roja si ya ha vencido, naranja si vence dentro del aviso, verde si todo está en regla), con su emoji, cuándo vence, la fecha y de quién es; al tocarla se abre su ficha. Debajo, tres cifras (Vencidos, Por vencer, Al día) y el resto de lo que requiere atención.
+- **Resumen** (desde la 0.11.0, como TaskCTRL): tarjetas de color que se deslizan a los lados (y solas cada 5 s, con puntos debajo). Primero un **aviso** por cada partida vencida (roja) o que vence dentro de su aviso (naranja), con su emoji, cuándo vence, la fecha y de quién es; al tocarlo se abre su ficha. Después, una tarjeta por **persona** y otra para **Común** con cuántos documentos hay, cuántos por categoría, su estado y cuántas fotos y archivos; al tocarla sale un **resumen emergente** (como el del próximo viaje en TripCTRL) con lo próximo que vence y todos sus documentos por categoría, cada uno con acceso a su ficha, y «Ver en la lista» (filtra por esa persona).
 - **Personas**: filtro por persona (más «Común» para lo que es de todos). Se gestionan en el menú ⋯ → Personas.
 - **Buscador** por nombre, número, compañía, notas…
 - **Partidas** agrupadas por categoría:

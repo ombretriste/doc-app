@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.10.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -452,30 +452,66 @@ function render() {
   renderList();
 }
 
+// Resumen: tarjeta de color con la partida que vence antes, como el próximo plan de BingAPP y el
+// resumen de TaskCTRL. Rojo si ya ha vencido, naranja si vence dentro del aviso, verde si todo está
+// en regla y ámbar si aún no hay fechas. Debajo, tres cifras y el resto de lo que requiere atención.
+const HERO = {
+  expired: { label: 'Ya ha vencido', grad: 'linear-gradient(135deg, #ff7a6b, #ff2d55 55%, #c2185b)', glow: 'rgba(255, 45, 85, .32)' },
+  soon: { label: 'Lo próximo que vence', grad: 'linear-gradient(135deg, #ffbe4d, #ff8a00 55%, #f2542d)', glow: 'rgba(255, 138, 0, .30)' },
+  ok: { label: 'Todo en regla', grad: 'linear-gradient(135deg, #6ee7a0, #22c55e 55%, #0f8a4f)', glow: 'rgba(34, 197, 94, .30)' },
+  empty: { grad: 'linear-gradient(135deg, #fde68a, #fbbf24 50%, #f97316)', glow: 'rgba(249, 115, 22, .30)' },
+};
+const CAT_EMOJI = { id: '🪪', car: '🚗', home: '🏠', health: '🩺', money: '💳', other: '📦' };
+const TYPE_EMOJI = { passport: '🛂', license: '🚘', receipt: '🧾', subscription: '🔁', pet: '🐾', warranty: '🏷️', boiler: '🔥', utility: '💡', lifeins: '🛡️', medfile: '❤️' };
+const itemEmoji = (it) => TYPE_EMOJI[it.type] || CAT_EMOJI[TYPES[it.type].cat] || '📄';
+
 function renderSummary() {
+  const el = $('summary');
+  el.className = 'summary'; // sin el aspecto de tarjeta: la tarjeta es la de color
   const items = filter === 'all' ? data.items : data.items.filter((it) => it.person === filter);
-  const withExp = items.map((it) => ({ it, e: expiry(it) })).filter((x) => x.e);
-  const expired = withExp.filter((x) => x.e.cls === 'expired');
-  const soon = withExp.filter((x) => x.e.cls === 'soon');
-  const attention = [...expired, ...soon].sort((a, b) => a.e.days - b.e.days);
-  const n = attention.length;
-  $('summary').classList.toggle('alert', expired.length > 0);
-  $('summary').innerHTML = `
-    <p class="label">Vencimientos</p>
-    <div class="big-stat">
-      ${n ? `<span class="big-number">${n}</span><span class="big-label">${n === 1 ? 'partida requiere' : 'partidas requieren'} atención</span>`
-        : `<span class="big-ok">${icon('check', 40)}</span><span class="big-label">${items.length ? 'Todo en regla' : 'Aún no hay nada guardado'}</span>`}
-    </div>
-    <dl class="tiles">
-      <div class="${expired.length ? 't-expired' : ''}"><dt>Vencidos</dt><dd>${expired.length}</dd></div>
-      <div class="${soon.length ? 't-soon' : ''}"><dt>Próximos</dt><dd>${soon.length}</dd></div>
-      <div><dt>Partidas</dt><dd>${items.length}</dd></div>
-    </dl>
-    ${n ? `<ul class="upcoming">${attention.slice(0, 5).map(({ it, e }) => `
+  const withExp = items.map((it) => ({ it, e: expiry(it) })).filter((x) => x.e).sort((a, b) => a.e.days - b.e.days);
+  const count = (cls) => withExp.filter((x) => x.e.cls === cls).length;
+  const [expired, soon, ok] = [count('expired'), count('soon'), count('ok')];
+  const attention = expired + soon;
+  const stats = `
+    <div class="hero-stats">
+      <div class="hs${expired ? ' late' : ''}"><span>Vencidos</span><b>${expired}</b></div>
+      <div class="hs${soon ? ' soon' : ''}"><span>Por vencer</span><b>${soon}</b></div>
+      <div class="hs${ok ? ' fine' : ''}"><span>Al día</span><b>${ok}</b></div>
+    </div>`;
+  if (!withExp.length) {
+    const h = HERO.empty;
+    el.innerHTML = `
+      <div class="hero-card is-done" style="--hero:${h.grad};--hero-glow:${h.glow}">
+        <span class="hc-shine"></span>
+        <span class="hc-body"><span class="hc-emoji">${items.length ? '🗂️' : '📂'}</span>
+          <span class="hc-text"><span class="hc-title">${items.length ? 'Ninguna partida tiene fecha de caducidad' : 'Aún no hay nada guardado'}</span>
+            <span class="hc-when">${items.length ? 'Añade la caducidad, la ITV o el próximo cargo y te avisaré.' : 'Pulsa Añadir para guardar tu DNI, seguros, recibos…'}</span></span></span>
+      </div>`;
+    return;
+  }
+  const { it: top, e } = withExp[0];
+  const h = HERO[e.cls];
+  const who = data.people.length > 1 || top.person === '' ? personName(top.person) : '';
+  const dots = [['🔴', expired], ['🟠', soon], ['🟢', ok]].filter(([, n]) => n).map(([d, n]) => `<span class="hc-dot">${d} ${n}</span>`).join('');
+  const rest = withExp.slice(1).filter((x) => x.e.cls !== 'ok').slice(0, 4);
+  el.innerHTML = `
+    <button type="button" class="hero-card ${e.cls}" data-open="${top.id}" style="--hero:${h.grad};--hero-glow:${h.glow}" aria-label="Abrir la partida que vence antes">
+      <span class="hc-shine"></span>
+      <span class="hc-top"><span class="hc-pill">${icon('bell', 13)} ${esc(h.label)}</span>
+        <span class="hc-count"><b>${attention || withExp.length}</b><small>${attention ? (attention === 1 ? 'requiere atención' : 'requieren atención') : (withExp.length === 1 ? 'con fecha' : 'con fecha, al día')}</small></span></span>
+      <span class="hc-body"><span class="hc-emoji">${itemEmoji(top)}</span>
+        <span class="hc-text"><span class="hc-title">${esc(itemTitle(top))}</span>
+          <span class="hc-when${e.cls === 'expired' ? ' late' : ''}">${esc(expiryText(e))}</span>
+          <span class="hc-where">${esc([`${e.label}: ${fmtDate(e.date)}`, who].filter(Boolean).join(' · '))}</span></span></span>
+      <span class="hc-foot">${dots}<span class="hc-tap">Ver ficha ${icon('next', 14)}</span></span>
+    </button>
+    ${stats}
+    ${rest.length ? `<ul class="upcoming card">${rest.map(({ it, e: x }) => `
       <li><button type="button" data-open="${it.id}">
-        <span class="up-dot ${e.cls}"></span>
+        <span class="up-dot ${x.cls}"></span>
         <span class="up-name">${esc(itemTitle(it))}${data.people.length > 1 || it.person === '' ? ` <small>${esc(personName(it.person))}</small>` : ''}</span>
-        <span class="up-when ${e.cls}">${esc(expiryText(e))}</span>
+        <span class="up-when ${x.cls}">${esc(expiryText(x))}</span>
       </button></li>`).join('')}</ul>` : ''}`;
 }
 

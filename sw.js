@@ -1,5 +1,5 @@
 // Cambia la versión al modificar archivos para que los móviles descarguen la nueva versión
-const CACHE = 'docctrl-v23';
+const CACHE = 'docctrl-v24';
 const ASSETS = [
   './',
   'index.html',

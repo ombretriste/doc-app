@@ -2,13 +2,13 @@
 
 *by OmT Finance*
 
-Versión **0.11.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.12.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para tener a mano los documentos y datos del día a día de una persona, una pareja o una familia (DNI, carnet de conducir, seguros, ITV, garantías…), con sus fotos y avisos de vencimiento.
 
 ## Estilo (desde la 0.9.0, como UnderCTRL 2.0, PayCTRL 2.0 y el resto de apps)
 
-- **Estilo Apple por defecto**: fondo liso negro o gris claro, partidas agrupadas por categoría en tarjetas con separadores, iconos en cuadrados con los colores del sistema, cifras en SF Pro Rounded, barras de material translúcido (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ → Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
+- **Estilo Apple por defecto**: fondo liso negro o gris claro, partidas agrupadas por categoría en tarjetas con separadores, iconos en cuadrados con los colores del sistema, cifras en SF Pro Rounded, barras de material translúcido (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** de siempre (fondos de color) queda como opción en ⋯ → Ajustes → Opciones de visualización (`display.ui`, también en `boot.js` antes de pintar).
 - **Icono nuevo**: tarjeta de identidad blanca sobre un cuadrado con degradado naranja y ámbar (`logoSVG`, `icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
 - **Entrada el doble de rápida**: el icono aparece, se dibuja la tarjeta, salen la persona y las líneas, y lo recorre un brillo (`.lg-*` en `.splash`); el cristal dura 0,7 s. `SHINE_DELAY_MS`/`SHINE_CYCLE_MS` en `app.js` deben coincidir con `.lg-shine`. Con nivel de seguridad, el botón de Face ID, huella o código sigue igual.
 - Fondos OmT con colores más vivos y distintos entre sí.
@@ -19,7 +19,7 @@ App web instalable (PWA) para tener a mano los documentos y datos del día a dí
 - Pantalla de inicio sin botón: el logo aparece (el arco se dibuja), se ve un instante y se pasa sola a la app con una transición de cristal difuminado (≈2,9 s; más corta si se abre desde un aviso). Siempre en vertical.
 - **Nivel de seguridad** (menú ⋯, opcional y de cada dispositivo), como en UnderCTRL y PayCTRL: *Sin protección* (por defecto: se entra sola), *Face ID / huella* (passkey con WebAuthn) o *Código numérico* de 4 a 12 cifras (se guarda solo un hash PBKDF2 con sal). Con seguridad, la pantalla de inicio enseña el botón «Entrar con …»; al volver a la app pasados 2 minutos se bloquea otra vez, y el menú ⋯ añade «Bloquear». Para cambiar de nivel se pide antes el método actual. Claves `docctrl:security`, `docctrl:pin`, `docctrl:cred`, `docctrl:session`.
 - **Resumen** (desde la 0.11.0, como TaskCTRL): tarjetas de color que se deslizan a los lados (y solas cada 5 s, con puntos debajo). Primero un **aviso** por cada partida vencida (roja) o que vence dentro de su aviso (naranja), con su emoji, cuándo vence, la fecha y de quién es; al tocarlo se abre su ficha. Después, una tarjeta por **persona** y otra para **Común** con cuántos documentos hay, cuántos por categoría, su estado y cuántas fotos y archivos; al tocarla sale un **resumen emergente** (como el del próximo viaje en TripCTRL) con lo próximo que vence y todos sus documentos por categoría, cada uno con acceso a su ficha, y «Ver en la lista» (filtra por esa persona).
-- **Personas**: filtro por persona (más «Común» para lo que es de todos). Se gestionan en el menú ⋯ → Personas.
+- **Personas**: filtro por persona (más «Común» para lo que es de todos). Se gestionan en el menú ⋯ → Ajustes → Personas.
 - **Buscador** por nombre, número, compañía, notas…
 - **Partidas** agrupadas por categoría:
   - Identidad: DNI, pasaporte, carnet de conducir, NIE/TIE, tarjeta sanitaria, tarjeta sanitaria europea, Seguridad Social.
@@ -31,8 +31,8 @@ App web instalable (PWA) para tener a mano los documentos y datos del día a dí
 - Cada partida tiene sus campos, un nombre opcional, notas y **fotos y archivos**: las fotos se reducen a 1800 px en JPEG; los PDF y demás archivos se guardan tal cual (hasta 25 MB cada uno). La fecha marcada con 🔔 es la que genera el aviso.
 - **Ficha**: tocar un dato lo copia; los teléfonos tienen botón de llamar; fotos y archivos se ven igual: con miniatura (la 1.ª página de los PDF, guardada en IndexedDB `meta` → `thumb:id`) y, al tocarlos, a pantalla completa (PDF con pdf.js, en `vendor/`; imágenes y textos), también desde el formulario al añadirlos. Arriba, **Compartir** (menú del sistema) y **Descargar**. **Recordatorio** descarga un evento `.ics` para el calendario, con avisos con la antelación elegida y una semana antes.
 - **Repetición**: recibos, seguros, suscripciones, impuesto de circulación, caldera y vacunas pueden repetirse (cada mes, 2, 3, 6, 12 o 24 meses); al pasar la fecha saltan solos a la siguiente.
-- **Avisos**: cada partida avisa con su antelación (se cambia al editarla: automático, 0–180 días o sin avisos), una semana antes y el mismo día. Por defecto: DNI, pasaporte, NIE y carnet 90 días; seguros, ITV, garantías y tarjetas 30; impuesto de circulación y mascota 15; suscripciones 7; recibos 3; el resto, la antelación general (⋯ → Avisos).
-- Menú ⋯: Personas, Avisos, Sincronización en la nube, Opciones de visualización (oscuro/claro/automático y cuatro fondos: Ámbar, Coral, Menta y Glaciar), Nivel de seguridad, Exportar copia, Importar copia y, con seguridad activada, Bloquear.
+- **Avisos**: cada partida avisa con su antelación (se cambia al editarla: automático, 0–180 días o sin avisos), una semana antes y el mismo día. Por defecto: DNI, pasaporte, NIE y carnet 90 días; seguros, ITV, garantías y tarjetas 30; impuesto de circulación y mascota 15; suscripciones 7; recibos 3; el resto, la antelación general (⋯ → Ajustes → Avisos).
+- Menú ⋯ por bloques desplegables (desde la 0.12.0, como UnderCTRL; solo uno abierto a la vez): **Ajustes** (Personas, Avisos, Opciones de visualización —oscuro/claro/automático, estilo Apple u OmT y cuatro fondos—, Nivel de seguridad), **Nube y copias** (Sincronización en la nube, Exportar copia, Importar copia), **Ayuda** (Instrucciones de uso, Información) y, con seguridad activada, **Bloquear** suelto al final.
 
 ## Notificaciones push
 
@@ -42,7 +42,7 @@ Mismo diseño que TaskCTRL (`api/push.js`, sin dependencias: firma VAPID con Web
 2. El cron de Vercel (`vercel.json`) llama a `/api/push?run` una vez al día (07:00 UTC: 9:00 en verano, 8:00 en invierno) y el servidor manda un push vacío a cada dispositivo al que le toca.
 3. El service worker recibe el push, lee los avisos del móvil y muestra la notificación (hasta 3 sueltas o un resumen). Al tocarla se abre la ficha de la partida.
 
-En iPhone/iPad hace falta iOS 16.4 o posterior y abrir la app desde el icono de la pantalla de inicio. Los avisos se activan en cada dispositivo por separado (⋯ → Avisos). Alternativa sin servidor: ⋯ → Avisos → «Añadir todo al calendario» (`.ics` con alarmas).
+En iPhone/iPad hace falta iOS 16.4 o posterior y abrir la app desde el icono de la pantalla de inicio. Los avisos se activan en cada dispositivo por separado (⋯ → Ajustes → Avisos). Alternativa sin servidor: ⋯ → Ajustes → Avisos → «Añadir todo al calendario» (`.ics` con alarmas).
 
 ## Sincronización en la nube
 
@@ -61,7 +61,7 @@ Los datos se guardan en el propio dispositivo: los campos en `localStorage` (`do
 - **En el dispositivo**: los datos están en `localStorage` e IndexedDB del navegador, aislados de otras webs y apps y protegidos por el bloqueo del móvil. El nivel de seguridad de la app (Face ID o código) impide abrirla, pero no cifra lo guardado.
 - **En la nube**: todo (datos, fotos y archivos) se cifra en el dispositivo (AES-GCM, clave PBKDF2 de 310 000 iteraciones a partir de la contraseña); el servidor solo ve bloques ilegibles y limita los intentos de contraseña (10 cada 15 minutos). Los avisos push solo conocen los días en que toca avisar.
 - **Política de seguridad (CSP) y cabeceras** en `vercel.json`, como en UnderCTRL: solo se ejecuta código de la propia app (nada en línea: lo que iba en `index.html` está en `boot.js`), solo se conecta a su propio servidor, no se puede incrustar en otra web (`frame-ancestors 'none'`), `nosniff` y `no-referrer`. pdf.js funciona sin `eval` (`isEvalSupported: false`).
-- **Copia exportada** (⋯ → Exportar copia): se cifra con una contraseña que se elige al exportar (AES-GCM, clave PBKDF2-SHA256 de 310 000 iteraciones con sal aleatoria; formato `{app, enc: 1, kdf: {iter, salt}, iv, ct}`). Sin la contraseña no se puede abrir ni recuperar. Al importar se pide la contraseña; las copias antiguas sin cifrar se siguen pudiendo importar.
+- **Copia exportada** (⋯ → Nube y copias → Exportar copia): se cifra con una contraseña que se elige al exportar (AES-GCM, clave PBKDF2-SHA256 de 310 000 iteraciones con sal aleatoria; formato `{app, enc: 1, kdf: {iter, salt}, iv, ct}`). Sin la contraseña no se puede abrir ni recuperar. Al importar se pide la contraseña; las copias antiguas sin cifrar se siguen pudiendo importar.
 
 ## Analítica
 

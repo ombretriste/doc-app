@@ -1,7 +1,7 @@
 'use strict';
 
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 0.x.y; novedades: 0.x.0.
-const APP_VERSION = '0.11.1';
+const APP_VERSION = '0.12.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -43,6 +43,7 @@ const ICONS = {
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
@@ -1415,7 +1416,7 @@ function exportBackup() {
     }
     sheet.innerHTML = `${head}
       <div class="notif-status ok">${icon('check', 22)}<span><b>Copia cifrada lista</b><small>${esc(file.name)} · ${fmtMB(file.size)}</small></span></div>
-      <p class="muted small">Guárdala en Archivos, en tu nube o envíatela. Para recuperarla: ⋯ → Importar copia, y su contraseña.</p>
+      <p class="muted small">Guárdala en Archivos, en tu nube o envíatela. Para recuperarla: ⋯ → Nube y copias → Importar copia, y su contraseña.</p>
       <div class="row-btns">
         ${canShareFile(file) ? `<button type="button" class="done-btn" data-share>${icon('share', 17)} Compartir o guardar</button>` : ''}
         <button type="button" class="ghost-btn" data-down>${icon('download', 17)} Descargar</button>
@@ -1699,7 +1700,7 @@ function openSyncSheet() {
     sheet.innerHTML = `${head}
       <div class="notif-status ${syncError ? 'bad' : 'ok'}">${icon('cloud', 22)}<span><b>Conectado como ${esc(sync.username)}</b><small class="s-status">${esc(syncStatusText())}</small></span></div>
       <p class="muted small">Tus partidas y fotos se cifran en este dispositivo antes de subirse. Entra con el mismo usuario y contraseña en el móvil de tu pareja, en tu tablet o en el ordenador para tenerlo todo también allí. Si cambias algo en dos sitios a la vez, se juntan los cambios.</p>
-      <p class="muted small">Los avisos se activan en cada dispositivo por separado (⋯ → Avisos).</p>
+      <p class="muted small">Los avisos se activan en cada dispositivo por separado (⋯ → Ajustes → Avisos).</p>
       <div class="row-btns">
         <button type="button" class="done-btn" data-now>${icon('refresh', 17)} Sincronizar ahora</button>
         <button type="button" class="ghost-btn danger" data-logout>${icon('logout', 17)} Desconectar</button>
@@ -1778,32 +1779,58 @@ setInterval(() => { if (!document.hidden) syncNow(); }, SYNC_EVERY_MS);
 
 // ---------- Menú ⋯ ----------
 
+// Por temas, como en UnderCTRL: cada bloque (con `items`) despliega sus opciones debajo; solo hay uno
+// abierto a la vez y al abrir el menú están todos cerrados. «Bloquear» va suelta (solo con seguridad).
 const MENU = [
-  { label: 'Personas', icon: 'people', run: () => openPeopleSheet() },
-  { label: 'Avisos', icon: 'bell', run: () => openNotifSheet() },
-  { label: 'Sincronización en la nube', icon: 'cloud', run: () => openSyncSheet() },
-  { label: 'Opciones de visualización', icon: 'palette', run: () => openDisplaySheet() },
-  { label: 'Nivel de seguridad', icon: 'shield', run: () => openSecuritySheet() },
-  { label: 'Exportar copia', icon: 'download', run: () => exportBackup() },
-  { label: 'Importar copia', icon: 'upload', run: () => $('import-input').click() },
+  { label: 'Ajustes', icon: 'gear', items: [
+    { label: 'Personas', run: () => openPeopleSheet() },
+    { label: 'Avisos', run: () => openNotifSheet() },
+    { label: 'Opciones de visualización', run: () => openDisplaySheet() },
+    { label: 'Nivel de seguridad', run: () => openSecuritySheet() },
+  ] },
+  { label: 'Nube y copias', icon: 'cloud', items: [
+    { label: 'Sincronización en la nube', run: () => openSyncSheet() },
+    { label: 'Exportar copia', run: () => exportBackup() },
+    { label: 'Importar copia', run: () => $('import-input').click() },
+  ] },
+  { label: 'Ayuda', icon: 'help', items: [
+    { label: 'Instrucciones de uso', run: () => openHelpSheet() },
+    { label: 'Información', run: () => openInfoSheet() },
+  ] },
   { label: 'Bloquear', icon: 'lock', run: () => lockApp(), show: () => securityLevel() !== 'none' },
-  { label: 'Instrucciones de uso', icon: 'help', run: () => openHelpSheet() },
-  { label: 'Información', icon: 'info', run: () => openInfoSheet() },
 ];
 
 function openMenu() {
   const menu = $('menu');
-  menu.innerHTML = MENU.map((m, i) => (m.show && !m.show() ? '' :
+  menu.innerHTML = MENU.map((m, i) => (m.show && !m.show() ? '' : m.items ? `
+    <button class="menu-item menu-group" role="menuitem" aria-expanded="false" data-g="${i}">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('next', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>` :
     `<button class="menu-item" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`)).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  const groups = [...menu.querySelectorAll('.menu-group')];
+  groups.forEach((g) => g.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    groups.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const m = MENU[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    trackLabel(MENU[b.dataset.i].label);
-    MENU[b.dataset.i].run();
+    trackLabel(it.label);
+    it.run();
   }));
   const r = $('menu-btn').getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
   menu.hidden = false;
+  menu.scrollTop = 0;
   $('menu-btn').setAttribute('aria-expanded', 'true');
 }
 function closeMenu() {
@@ -1830,7 +1857,7 @@ const HELP = [
     'Los datos se guardan <b>en el dispositivo</b>. Para tenerlos en varios o compartirlos con la familia, activa la sincronización en la nube (más abajo).',
   ] },
   { icon: 'people', title: 'Personas', items: [
-    'En <b>⋯ › Personas</b> añades a cada miembro de la familia. Cada partida es de una persona o <b>Común</b> (el seguro de hogar, el coche familiar…).',
+    'En <b>⋯ › Ajustes › Personas</b> añades a cada miembro de la familia. Cada partida es de una persona o <b>Común</b> (el seguro de hogar, el coche familiar…).',
     'Los botones de arriba filtran la lista y el resumen por persona.',
     'Si usas <b>TripCTRL</b>, pon a cada persona el mismo nombre allí: así comprueba que sus documentos estén en vigor para cada viaje.',
   ] },
@@ -1841,15 +1868,15 @@ const HELP = [
     'Los recibos, seguros, suscripciones y vacunas pueden <b>repetirse</b> (cada mes, trimestre, año…): al pasar la fecha saltan solos a la siguiente. De la tarjeta bancaria guarda solo los <b>últimos 4 dígitos</b>.',
   ] },
   { icon: 'bell', title: 'Avisos', items: [
-    'En <b>⋯ › Avisos</b> activas las notificaciones en cada dispositivo. Llegan por la mañana aunque la app esté cerrada (en el iPhone, con la app añadida a la pantalla de inicio).',
+    'En <b>⋯ › Ajustes › Avisos</b> activas las notificaciones en cada dispositivo. Llegan por la mañana aunque la app esté cerrada (en el iPhone, con la app añadida a la pantalla de inicio).',
     'Cada partida avisa con su antelación, una semana antes y el mismo día. Por defecto, el DNI, pasaporte y carnet avisan 90 días antes (para pedir cita); los seguros, ITV y garantías, 30; las suscripciones, 7, y los recibos, 3. Se cambia al editar la partida.',
     '<b>Recordatorio</b> (en la ficha) o <b>Añadir todo al calendario</b> (en Avisos) crean eventos con alarma para el calendario del móvil.',
   ] },
   { icon: 'shield', title: 'Seguridad, nube y copias', items: [
-    '<b>⋯ › Nivel de seguridad</b>: pide Face ID, huella o un código para abrir la app. <b>⋯ › Bloquear</b> la cierra al momento.',
-    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, los documentos y sus fotos están en todos tus dispositivos y en los de tu familia. Se <b>cifran en tu dispositivo</b> antes de subirse; si olvidas la contraseña no se pueden recuperar. Para crear la cuenta hace falta la clave de registro.',
-    '<b>⋯ › Exportar copia</b> guarda un archivo con todo, fotos incluidas, <b>cifrado con la contraseña</b> que elijas; <b>Importar copia</b> lo carga en otro dispositivo (sustituye lo que haya).',
-    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
+    '<b>⋯ › Ajustes › Nivel de seguridad</b>: pide Face ID, huella o un código para abrir la app. <b>⋯ › Bloquear</b> la cierra al momento.',
+    '<b>⋯ › Nube y copias › Sincronización en la nube</b>: con un usuario y una contraseña, los documentos y sus fotos están en todos tus dispositivos y en los de tu familia. Se <b>cifran en tu dispositivo</b> antes de subirse; si olvidas la contraseña no se pueden recuperar. Para crear la cuenta hace falta la clave de registro.',
+    '<b>⋯ › Nube y copias › Exportar copia</b> guarda un archivo con todo, fotos incluidas, <b>cifrado con la contraseña</b> que elijas; <b>Importar copia</b> lo carga en otro dispositivo (sustituye lo que haya).',
+    '<b>⋯ › Ajustes › Opciones de visualización</b>: modo oscuro, claro o automático y el estilo: <b>Apple</b> (por defecto, fondo liso y colores del sistema) u <b>OmT</b> (el de siempre, con fondos de color a elegir).',
   ] },
 ];
 const helpOpen = new Set();
@@ -1992,7 +2019,7 @@ document.querySelector('main').addEventListener('click', (e) => {
 });
 
 // ---------- Seguridad (opcional) ----------
-// La misma que UnderCTRL y PayCTRL, pero desactivada por defecto: en el menú ⋯ → Nivel de seguridad
+// La misma que UnderCTRL y PayCTRL, pero desactivada por defecto: en el menú ⋯ → Ajustes → Nivel de seguridad
 // se elige Face ID / huella (passkey con WebAuthn) o un código numérico. Es de cada dispositivo.
 // Del código solo se guarda un hash PBKDF2 con sal. Una web no sabe si el móvil se ha bloqueado:
 // al volver a la app pasado RELOCK_AFTER_MS se pide otra vez.

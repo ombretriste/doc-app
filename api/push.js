@@ -5,8 +5,9 @@
 // (guardados en el dispositivo) y compone la notificación. Por eso no hace falta cifrar contenido:
 // solo la firma VAPID (ES256), que se hace con WebCrypto.
 //
-//   GET  /api/push                      -> { configured, devices } | { configured: false, vars }  (comprobación)
-//   GET  /api/push?run                  -> envía los avisos pendientes (lo llama el cron de Vercel una vez al día)
+//   GET  /api/push                      -> { configured }  (comprobación)
+//   GET  /api/push?run                  -> envía los avisos pendientes (lo llama el cron de Vercel una vez al día;
+//                                          no hace nada si la última pasada empezó hace menos de un minuto)
 //   POST /api/push { action: 'key' }    -> { publicKey }  (clave VAPID pública)
 //   POST /api/push { action: 'subscribe', device, sub }    -> { ok }
 //   POST /api/push { action: 'schedule', device, times }   -> { ok, count }  (sustituye las horas)
@@ -18,35 +19,37 @@
 // por «doc:», así que comparte base de datos con UnderCTRL, PayCTRL («nom:») y TaskCTRL («tsk:»).
 // Las claves VAPID se crean solas la primera vez y se guardan en «doc:vapid».
 
-// Variables de la base de datos (mismo criterio que PayCTRL: vale cualquier par …REST_API_URL/TOKEN)
-function findRedisEnv(env = process.env) {
-  const known = [['KV_REST_API_URL', 'KV_REST_API_TOKEN'], ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']];
-  for (const [u, t] of known) if (env[u] && env[t]) return { url: env[u], token: env[t] };
-  for (const k of Object.keys(env)) {
-    const m = k.match(/^(.*)(REST_API_URL|REDIS_REST_URL)$/);
-    if (!m || !/^https:\/\//.test(env[k] || '')) continue;
-    const tk = m[1] + m[2].replace('URL', 'TOKEN');
-    if (env[tk]) return { url: env[k], token: env[tk] };
-  }
-  return { url: null, token: null };
-}
-const { url: REDIS_URL, token: REDIS_TOKEN } = findRedisEnv();
-const crypto = globalThis.crypto || require('crypto').webcrypto; // WebCrypto (global desde Node 19)
+const { configured, redis, clientIp, sha256hex, webcrypto: crypto } = require('./_guard.js');
+
 const DEVICE = /^[a-f0-9]{32}$/;
 const MAX_TIMES = 500;
 const MAX_AHEAD_MS = 400 * 864e5; // los vencimientos pueden estar a meses vista
 const PUSH_TTL_S = 24 * 3600; // si el móvil está apagado, el aviso del día aún llega durante 24 h
+const PUSH_TIMEOUT_MS = 5000;
+const RUN_GAP_S = 55;          // separación mínima entre dos pasadas
+const MAX_NEW_DEVICES = 20;    // dispositivos nuevos por IP y hora
 
-async function redis(...command) {
-  const res = await fetch(REDIS_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(command),
-  });
-  const json = await res.json();
-  if (json.error) throw new Error(json.error);
-  return json.result;
+// Servicios de avisos de los navegadores (Chrome y Android, Safari, Firefox, Edge). Solo se envía a
+// ellos: si no, cualquiera podría usar este servidor para llamar a otras direcciones.
+const PUSH_HOSTS = ['fcm.googleapis.com'];
+const PUSH_DOMAINS = ['.push.apple.com', '.push.services.mozilla.com', '.notify.windows.com'];
+function validEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 2000) return false;
+  let u;
+  try { u = new URL(endpoint); } catch { return false; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
+  return PUSH_HOSTS.includes(u.hostname) || PUSH_DOMAINS.some((d) => u.hostname.endsWith(d));
 }
+
+// Guarda la suscripción. Renovar la de un dispositivo ya conocido no cuenta para el límite.
+const SUBSCRIBE_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 0 then
+  if tonumber(redis.call('GET', KEYS[3]) or '0') >= tonumber(ARGV[3]) then return 0 end
+  if redis.call('INCR', KEYS[3]) == 1 then redis.call('EXPIRE', KEYS[3], 3600) end
+end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('SADD', KEYS[2], ARGV[1])
+return 1`;
 
 // ---------- VAPID (RFC 8292) con WebCrypto ----------
 
@@ -85,9 +88,12 @@ async function vapidHeader(endpoint, subject) {
 
 // Push sin contenido: el service worker decide qué mostrar. Devuelve el código HTTP del servicio push.
 async function sendPush(sub, subject) {
+  if (!validEndpoint(sub.endpoint)) return 410; // guardada antes de la lista de servicios: se olvida
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: { Authorization: await vapidHeader(sub.endpoint, subject), TTL: String(PUSH_TTL_S), Urgency: 'high', 'Content-Length': '0' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
   });
   return res.status;
 }
@@ -99,10 +105,10 @@ async function forget(device) {
 
 // Envía un push a cada dispositivo con alguna hora de aviso ya cumplida y borra esas horas
 async function runDue(subject) {
+  if (!(await redis('SET', 'doc:runlock', '1', 'NX', 'EX', RUN_GAP_S))) return { skipped: true };
   const now = Date.now();
   const devices = (await redis('SMEMBERS', 'doc:devs')) || [];
   let sent = 0;
-  let gone = 0;
   for (const device of devices) {
     const due = await redis('ZRANGEBYSCORE', `doc:p:${device}`, '-inf', now, 'LIMIT', 0, 1);
     if (!due || !due.length) continue;
@@ -111,27 +117,25 @@ async function runDue(subject) {
     if (!raw) { await forget(device); continue; }
     try {
       const status = await sendPush(JSON.parse(raw), subject);
-      if (status === 404 || status === 410) { await forget(device); gone++; } else if (status < 300) sent++;
+      if (status === 404 || status === 410) await forget(device); else if (status < 300) sent++;
     } catch (_) { /* el servicio push no responde: se reintentará en el próximo aviso */ }
   }
-  return { devices: devices.length, sent, gone };
+  return { sent };
 }
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const subject = `https://${req.headers.host || 'docctrl.vercel.app'}`;
-  // Comprobación: qué variables de base de datos ve el servidor (solo los nombres, nunca sus valores)
-  const vars = Object.keys(process.env).filter((k) => /KV|REDIS|UPSTASH|REST_API/.test(k)).sort();
-  if (!REDIS_URL || !REDIS_TOKEN) {
-    return res.status(req.method === 'GET' ? 200 : 503).json({ configured: false, error: 'not-configured', vars });
-  }
+  if (!configured) return res.status(req.method === 'GET' ? 200 : 503).json({ configured: false, error: 'not-configured' });
   if (req.method === 'GET') {
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
     if ('run' in q) return res.status(200).json({ ok: true, ...(await runDue(subject)) });
     try {
-      return res.status(200).json({ configured: true, devices: Number(await redis('SCARD', 'doc:devs')) || 0 });
+      await redis('PING');
+      return res.status(200).json({ configured: true });
     } catch (err) {
-      return res.status(200).json({ configured: false, error: `redis: ${err.message}`, vars });
+      console.error(err);
+      return res.status(200).json({ configured: false, error: 'storage' });
     }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
@@ -146,9 +150,10 @@ module.exports = async (req, res) => {
 
   if (action === 'subscribe') {
     const sub = body.sub || {};
-    if (!/^https:\/\//.test(sub.endpoint || '') || JSON.stringify(sub).length > 4000) return res.status(400).json({ error: 'bad-sub' });
-    await redis('SET', `doc:dev:${device}`, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys || {} }));
-    await redis('SADD', 'doc:devs', device);
+    if (!validEndpoint(sub.endpoint) || JSON.stringify(sub).length > 4000) return res.status(400).json({ error: 'bad-sub' });
+    const saved = Number(await redis('EVAL', SUBSCRIBE_SCRIPT, 3, `doc:dev:${device}`, 'doc:devs', `doc:newdev:${await sha256hex(clientIp(req))}`,
+      device, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys || {} }), MAX_NEW_DEVICES));
+    if (!saved) return res.status(429).json({ error: 'too-many' });
     return res.status(200).json({ ok: true });
   }
   if (action === 'schedule') {
@@ -163,7 +168,7 @@ module.exports = async (req, res) => {
   if (action === 'test') {
     const raw = await redis('GET', `doc:dev:${device}`);
     if (!raw) return res.status(404).json({ error: 'no-device' });
-    const status = await sendPush(JSON.parse(raw), subject);
+    const status = await sendPush(JSON.parse(raw), subject).catch(() => 502); // no responde a tiempo
     if (status === 404 || status === 410) { await forget(device); return res.status(410).json({ error: 'gone' }); }
     return res.status(status < 300 ? 200 : 502).json({ ok: status < 300, status });
   }

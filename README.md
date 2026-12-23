@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.12.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.12.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) para tener a mano los documentos y datos del día a día de una persona, una pareja o una familia (DNI, carnet de conducir, seguros, ITV, garantías…), con sus fotos y avisos de vencimiento.
 
@@ -51,7 +51,7 @@ Igual que TaskCTRL y PayCTRL (`api/sync.js`): usuario y contraseña derivan con 
 ## Configuración en Vercel
 
 1. **Storage → Upstash Redis**: conecta la misma base de datos que usan las otras apps (las claves de DocCTRL empiezan por `doc:`) y vuelve a desplegar.
-2. Comprueba `https://<tu-app>.vercel.app/api/push` y `/api/sync`: deben decir `"configured": true`. Si no, la lista `vars` muestra qué variables ve el servidor.
+2. Comprueba `https://<tu-app>.vercel.app/api/push` y `/api/sync`: deben decir `"configured": true`. Si no, revisa que la base de datos esté conectada al proyecto y vuelve a desplegar.
 3. El cron diario se crea solo con `vercel.json`. (Opcional: un cron en cron-job.org a `/api/push?run` lo hace más puntual.)
 
 Los datos se guardan en el propio dispositivo: los campos en `localStorage` (`docctrl:v1`) y las fotos en IndexedDB (`docctrl`). La copia exportada es un `.json` cifrado con contraseña, con todo (fotos y archivos incluidos). Con la sincronización activada, se suben a la nube cifrados.
@@ -59,7 +59,7 @@ Los datos se guardan en el propio dispositivo: los campos en `localStorage` (`do
 ## Seguridad
 
 - **En el dispositivo**: los datos están en `localStorage` e IndexedDB del navegador, aislados de otras webs y apps y protegidos por el bloqueo del móvil. El nivel de seguridad de la app (Face ID o código) impide abrirla, pero no cifra lo guardado.
-- **En la nube**: todo (datos, fotos y archivos) se cifra en el dispositivo (AES-GCM, clave PBKDF2 de 310 000 iteraciones a partir de la contraseña); el servidor solo ve bloques ilegibles y limita los intentos de contraseña (10 cada 15 minutos). Los avisos push solo conocen los días en que toca avisar.
+- **En la nube**: todo (datos, fotos y archivos) se cifra en el dispositivo (AES-GCM, clave PBKDF2 de 310 000 iteraciones a partir de la contraseña); el servidor solo ve bloques ilegibles y limita los intentos de contraseña (`api/_guard.js`): 10 fallos cada 15 minutos por cuenta y conexión, y 200 por hora por cuenta sumando todas, que solo frenan a conexiones desconocidas (así nadie puede dejarte fuera de tu cuenta). TripCTRL y TaskCTRL comparten esos contadores al leer DocCTRL. Los avisos push solo conocen los días en que toca avisar, solo se envían a los servicios de los navegadores (Apple, Google, Mozilla, Microsoft), con un máximo de 20 dispositivos nuevos por conexión y hora, y `?run` no hace nada si la pasada anterior empezó hace menos de un minuto.
 - **Política de seguridad (CSP) y cabeceras** en `vercel.json`, como en UnderCTRL: solo se ejecuta código de la propia app (nada en línea: lo que iba en `index.html` está en `boot.js`), solo se conecta a su propio servidor, no se puede incrustar en otra web (`frame-ancestors 'none'`), `nosniff` y `no-referrer`. pdf.js funciona sin `eval` (`isEvalSupported: false`).
 - **Copia exportada** (⋯ → Nube y copias → Exportar copia): se cifra con una contraseña que se elige al exportar (AES-GCM, clave PBKDF2-SHA256 de 310 000 iteraciones con sal aleatoria; formato `{app, enc: 1, kdf: {iter, salt}, iv, ct}`). Sin la contraseña no se puede abrir ni recuperar. Al importar se pide la contraseña; las copias antiguas sin cifrar se siguen pudiendo importar.
 
